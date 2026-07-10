@@ -1,0 +1,7 @@
+{
+  "/page": "app/page.js",
+  "/api/graphql/route": "app/api/graphql/route.js",
+  "/admin/page": "app/admin/page.js",
+  "/product/[id]/page": "app/product/[id]/page.js",
+  "/admin/login/page": "app/admin/login/page.js"
+}
