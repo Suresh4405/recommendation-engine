@@ -11,12 +11,9 @@ export function middleware(request) {
       return NextResponse.redirect(new URL("/admin/login", request.url));
     }
   }
-
-
-  
   const response = NextResponse.next();
   const existing = request.cookies.get("guestId");
-
+// cookies store for a year
   if (!existing) {
     response.cookies.set("guestId", uuidv4(), {
       maxAge: 60 * 60 * 24 * 365,
