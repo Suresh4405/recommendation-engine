@@ -27,7 +27,6 @@ export default function CartPage() {
                     key={item.id}
                     className="flex items-center gap-4 rounded-card border border-line p-3"
                   >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={item.imageUrl}
                       alt={item.name}

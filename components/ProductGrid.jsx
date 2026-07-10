@@ -45,13 +45,11 @@ export default function ProductGrid({ category }) {
     setInitialLoading(false);
   }
 
-  // Reset and reload whenever the category filter changes
   useEffect(() => {
     setProducts([]);
     setEndCursor(null);
     setInitialLoading(true);
     loadPage(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [category]);
 
   return (

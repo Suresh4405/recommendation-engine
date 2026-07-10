@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { v4 as uuidv4 } from "uuid";
 
 export function middleware(request) {
+
   const { pathname } = request.nextUrl;
 
   if (pathname.startsWith("/admin") && pathname !== "/admin/login") {
@@ -11,6 +12,8 @@ export function middleware(request) {
     }
   }
 
+
+  
   const response = NextResponse.next();
   const existing = request.cookies.get("guestId");
 

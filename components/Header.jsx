@@ -73,7 +73,6 @@ export default function Header() {
         </div>
       </div>
 
-      {/* Mobile category dropdown */}
       {menuOpen && (
         <nav className="flex flex-col gap-1 border-t border-line bg-white px-4 py-3 md:hidden">
           {categories.map((cat) => (

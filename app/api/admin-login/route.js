@@ -9,7 +9,7 @@ export async function POST(request) {
 
   const response = NextResponse.json({ ok: true });
   response.cookies.set("admin_session", process.env.ADMIN_SECRET, {
-    maxAge: 60 * 60 * 8, // 8 hour session
+    maxAge: 60 * 60 * 8, 
     httpOnly: true,
     sameSite: "lax",
     path: "/",

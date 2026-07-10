@@ -12,7 +12,6 @@ export default function ProductCard({ product }) {
       className="group block overflow-hidden rounded-card border border-line bg-white transition-shadow hover:shadow-md"
     >
       <div className="relative aspect-[4/5] w-full overflow-hidden bg-line/40">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={product.imageUrl}
           alt={product.name}

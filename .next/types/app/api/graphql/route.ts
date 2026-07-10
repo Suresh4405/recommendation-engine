@@ -1,4 +1,4 @@
-// File: D:\shop\app\api\graphql\route.js
+// File: D:\recommendation-engine\app\api\graphql\route.js
 import * as entry from '../../../../../app/api/graphql/route.js'
 import type { NextRequest } from 'next/server.js'
 

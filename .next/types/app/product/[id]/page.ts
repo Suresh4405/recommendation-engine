@@ -1,4 +1,4 @@
-// File: D:\shop\app\product\[id]\page.js
+// File: D:\recommendation-engine\app\product\[id]\page.js
 import * as entry from '../../../../../app/product/[id]/page.js'
 import type { ResolvingMetadata, ResolvingViewport } from 'next/dist/lib/metadata/types/metadata-interface.js'
 
