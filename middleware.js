@@ -4,10 +4,10 @@ import { v4 as uuidv4 } from "uuid";
 export function middleware(request) {
 
   const { pathname } = request.nextUrl;
-
   if (pathname.startsWith("/admin") && pathname !== "/admin/login") {
     const session = request.cookies.get("admin_session");
-    if (!session || session.value !== process.env.ADMIN_SECRET) {
+    if (!session || session.value !== process.env.ADMIN_SECRET) 
+      {
       return NextResponse.redirect(new URL("/admin/login", request.url));
     }
   }
@@ -20,12 +20,12 @@ export function middleware(request) {
       httpOnly: false,
       sameSite: "lax",
       path: "/",
-    });
+    }
+  );
   }
 
   return response;
 }
-
 
 export const config = {
   matcher: "/((?!api|_next/static|_next/image|favicon.ico).*)",
