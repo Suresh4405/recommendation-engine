@@ -1,113 +1,148 @@
-# Shop — recommendation-based storefront
+# Recommendation Engine — Personalized Storefront, No Login Required
 
-Next.js 14 + GraphQL (Apollo Server) + MongoDB (Mongoose). No login/signup
-for shoppers — returning visitors are recognized via an anonymous cookie.
+A Next.js e-commerce storefront where the homepage personalizes itself based on real browsing behavior — no account, no login, just a single anonymous cookie. Built to solve a specific gap: most personalization only kicks in *after* someone creates an account, but that misses the first-time, anonymous visit — which is most of a site's traffic, and exactly when it matters most.
 
-## 1. Install Node.js
+**Live Demo:** [recommendation-engine-sand.vercel.app](https://recommendation-engine-sand.vercel.app/)
 
-You need Node.js 18.18+ or 20+. Check with:
-```
-node -v
-```
-If you don't have it, download from https://nodejs.org (LTS version).
+**Portfolio Writeup:** [sureshcodes.vercel.app/recommendation-engine](https://sureshcodes.vercel.app/recommendation-engine)
 
-## 2. Install project dependencies
+**Full Technical Writeup:** [dev.to/sureshcodes](https://dev.to/sureshcodes/i-built-a-recommendation-engine-that-suggests-products-to-users-no-login-needed-48ol)
 
-From inside this folder, run:
-```
-npm install
-```
-This installs everything already listed in `package.json`:
-- `next`, `react`, `react-dom` — the framework
-- `@apollo/server`, `@as-integrations/next`, `graphql`, `graphql-tag` — GraphQL server
-- `mongoose` — MongoDB
-- `uuid` — generates the guest cookie ID
-- `tailwindcss`, `postcss`, `autoprefixer` — styling (dev dependencies)
+---
 
-You don't need to `npm install tailwindcss` separately — it's already in
-`package.json`. If you ever add a new package yourself, the command is:
-```
-npm install <package-name>
-```
+## What It Does
 
-## 3. Set up MongoDB
+- Shows a personalized "Recommended for you" strip that adapts to real browsing behavior
+- First-time visitors see admin-curated default picks instead of an empty homepage
+- Recognizes returning visitors with zero login — just a cookie
+- Ranks by how *often* a category or product is viewed, not just the last click
+- Falls back gracefully — if only 2 products in a category were viewed, the row is padded with featured picks instead of showing empty cards
+- Full admin panel: add/edit products, reorder by typing a position number, star specific products as guaranteed default picks
+- Cursor-based pagination on the main product grid ("Load more," no page numbers)
+- A dummy cart (localStorage-backed) so the flow feels complete end to end
 
-Easiest option: create a free cluster at https://www.mongodb.com/cloud/atlas,
-then copy your connection string (looks like
-`mongodb+srv://user:pass@cluster0.mongodb.net/shopdb`).
+---
 
-Or run MongoDB locally with Docker:
-```
-docker run -d -p 27017:27017 --name shop-mongo mongo
-```
-then your URI is `mongodb://localhost:27017/shopdb`.
+## Tech Stack
 
-## 4. Configure environment variables
+**Frontend:** Next.js 14 (App Router), Tailwind CSS
+**API layer:** GraphQL via Apollo Server, mounted as a Next.js route handler
+**Database:** MongoDB + Mongoose
+**Anonymous recognition:** a single guest cookie set in Next.js middleware
 
-Copy the example file:
-```
-cp .env.local.example .env.local
-```
-Then edit `.env.local` and fill in:
-- `MONGODB_URI` — your connection string from step 3
-- `ADMIN_PASSWORD` — the password you'll type to access `/admin`
-- `ADMIN_SECRET` — any long random string (used to sign the admin session cookie)
+---
 
-## 5. Run the dev server
+## How It Works
 
-```
-npm run dev
-```
-Visit:
-- http://localhost:3000 — the storefront (home page)
-- http://localhost:3000/admin — admin panel (will ask for `ADMIN_PASSWORD` first)
+### 1. Recognizing a visitor without asking them to log in
 
-## 6. Add your first products
+Middleware runs before every request and drops a random UUID into a cookie if one doesn't already exist. No user table, no password, no session store — just an ID sitting in the browser for a year (`httpOnly: false` deliberately, since client components need to read it to attach it to GraphQL calls).
 
-Go to `/admin` → "Add product" → fill in name, category (e.g. `shoe`,
-`tshirt`, `shirt`, `women-dress`), price, image URL, discount %, stock.
-They'll immediately show up on the home page.
+### 2. Logging what people actually look at
 
-## How the recommendation logic works
+Every product page load fires a `trackView` mutation from a side-effect-only client component. Each view writes one row to a separate `interactions` collection — it never touches the `products` collection directly, which keeps personalization data cleanly separated from the product catalog itself.
 
-- Every visitor gets a `guestId` cookie on first visit (see `middleware.js`) —
-  no login required.
-- Every time someone opens a product page, a `trackView` mutation logs an
-  "interaction" (`lib/models/Interaction.js`) tied to that `guestId`.
-- On the home page, `recommendedProducts` (in `lib/graphql/resolvers.js`)
-  looks at the guest's last 20 views, weights recent ones more heavily,
-  finds the dominant category, and returns a titled row:
-  - No history → "New arrivals for you"
-  - Discounted items in their top category → "Deals on {category} for you"
-  - Same-brand new arrival → "New from brands you like"
-  - Two categories close in interest → "Picked for you"
-  - Otherwise → "More {category} you might like"
+### 3. Turning that log into a recommendation
 
-## Deploying
+The scoring model went through a real revision: the first version weighted the *most recent* view the heaviest, but in practice one stray click (e.g. glancing at a laptop while mainly browsing phones) could flip the entire homepage. The fix was to make **frequency the primary signal, with recency only breaking ties** — so a single click can't override a real, repeated pattern of interest. Within the winning category, individual products are then re-ranked by view count, then discount, then recency.
 
-Works well on Vercel (`vercel.com`) — just set the same three environment
-variables in the Vercel project settings. MongoDB Atlas works from anywhere,
-so no extra config needed there.
+If a visitor has no history at all, the system falls back to an admin-curated "default" row instead of showing nothing.
 
-## Project structure
+### 4. Giving admins real control, not just automation
+
+- A **position number** per product — type a number, it jumps there, controlling default order everywhere
+- A **featured star** — guarantees a product appears for first-time visitors, independent of position
+
+Every reorder fully resequences the whole collection rather than patching two records — simpler to reason about, and it self-heals any products that never had an explicit order set.
+
+---
+
+## Bugs Hit Along the Way
+
+- **Pagination repeating products:** once manual ordering was added, the sort became 3 fields deep (`sortOrder`, `createdAt`, `_id`), but "Load more" was only tracking `_id` — so page 2 could re-show items from page 1. Fixed by encoding all 3 sort values into the pagination cursor itself.
+- **Schema/resolver drift:** GraphQL allows defining a resolver for a field that doesn't exist in the schema, and fails loudly at server startup rather than at build time — schema and resolver changes now always ship in the same commit.
+- **Recency dominating frequency:** the scoring bug above wasn't obvious from reading the code — it only showed up after actually using the product for a day.
+
+---
+
+## Why Interactions Are Logged Separately (Not Bolted Onto Products)
+
+A simpler approach would be a `viewCount` field directly on each product. That was rejected because:
+- It loses *who* viewed it and *when* — the entire input personalization depends on
+- It can't distinguish "5 different people viewed this once" from "1 person viewed it 5 times" — very different signals for ranking
+
+---
+
+## Project Structure
 
 ```
 app/
-  page.js                 -> home page
-  product/[id]/page.js    -> product detail page (tracks the view)
-  admin/page.js           -> admin product table
-  admin/login/page.js     -> admin password gate
-  api/graphql/route.js    -> GraphQL endpoint
-  api/admin-login/route.js-> admin auth check
+  page.js                 → home page
+  product/[id]/page.js    → product detail page (tracks the view)
+  admin/page.js            → admin product table
+  admin/login/page.js      → admin password gate
+  api/graphql/route.js     → GraphQL endpoint
+  api/admin-login/route.js → admin auth check
 components/
   Header.jsx, Footer.jsx
   ProductCard.jsx, ProductGrid.jsx, RecommendationStrip.jsx
   AdminProductForm.jsx
 lib/
-  mongodb.js              -> DB connection
+  mongodb.js               → DB connection
   models/Product.js, Interaction.js
   graphql/typeDefs.js, resolvers.js
-  cursor.js               -> cursor pagination helpers
-  gqlFetch.js             -> client-side GraphQL fetch helper
-middleware.js             -> sets guestId cookie + protects /admin
+  cursor.js                → cursor pagination helpers
+  gqlFetch.js               → client-side GraphQL fetch helper
+middleware.js               → sets guestId cookie + protects /admin
 ```
+
+---
+
+## Running Locally
+
+**1. Install dependencies**
+```bash
+npm install
+```
+
+**2. Set up MongoDB**
+
+Either create a free cluster at [mongodb.com/cloud/atlas](https://www.mongodb.com/cloud/atlas), or run locally with Docker:
+```bash
+docker run -d -p 27017:27017 --name shop-mongo mongo
+```
+
+**3. Configure environment variables**
+```bash
+cp .env.local.example .env.local
+```
+Then fill in:
+- `MONGODB_URI` — your MongoDB connection string
+- `ADMIN_PASSWORD` — password for accessing `/admin`
+- `ADMIN_SECRET` — a long random string (signs the admin session cookie)
+
+**4. Run the dev server**
+```bash
+npm run dev
+```
+- `http://localhost:3000` — the storefront
+- `http://localhost:3000/admin` — admin panel (password-gated)
+
+**5. Try it out**
+
+Go to `/admin` → "Add product" → fill in name, category, price, image URL, discount %, stock. Then visit the homepage, click into a couple of products, and go back — the top strip should already reflect what you looked at.
+
+---
+
+## Deploying
+
+Works well on Vercel — set the same three environment variables in the project settings. MongoDB Atlas works from anywhere, so no extra config is needed there.
+
+---
+
+## Links
+
+- **Live Demo:** [recommendation-engine-sand.vercel.app](https://recommendation-engine-sand.vercel.app/)
+- **Full technical writeup (dev.to):** [How I built this, including the bugs](https://dev.to/sureshcodes/i-built-a-recommendation-engine-that-suggests-products-to-users-no-login-needed-48ol)
+- **Portfolio:** [sureshcodes.vercel.app](https://sureshcodes.vercel.app)
+- **LinkedIn:** [linkedin.com/in/sureshm2002](https://www.linkedin.com/in/sureshm2002)
